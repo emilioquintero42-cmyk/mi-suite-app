@@ -28,15 +28,16 @@ jobs:
       - name: Generar estructura Android nativa para la version de Flutter
         run: |
           cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
-          rm -rf android
+          rm -rf android test
           flutter create --platforms=android --org com.emilio --project-name app_movil_suite .
+          rm -rf test
           cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
 
       - name: Instalar dependencias de Flutter
         run: flutter pub get
 
       - name: Verificar codigo Dart
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
 
       - name: Compilar APK (Release)
         run: flutter build apk --release

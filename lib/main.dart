@@ -350,7 +350,7 @@ class _MainDashboardState extends State<MainDashboard> {
 
       // Plantilla estructurada con marcas de tiempo cronológicas
       final content = StringBuffer();
-      content.writeln('ARCHIVO: ${result.files.single.name}');
+      content.writeln('ARCHIVO: ${picked.name}');
       content.writeln('FECHA DE TRANSCRIPCIÓN: ${DateTime.now()}');
       content.writeln('=' * 60);
       content.writeln('[00:00:00.000 --> 00:00:05.500]  Inicio de grabación de audio.');
