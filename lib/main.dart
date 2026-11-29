@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -171,14 +172,17 @@ class _MainDashboardState extends State<MainDashboard> {
       });
 
       final sf.PdfDocument mergedDoc = sf.PdfDocument();
+      mergedDoc.pageSettings.margins.all = 0;
 
       for (var f in result.files) {
         if (f.path != null) {
           final bytes = await File(f.path!).readAsBytes();
           final sf.PdfDocument doc = sf.PdfDocument(inputBytes: bytes);
           for (int i = 0; i < doc.pages.count; i++) {
+            final template = doc.pages[i].createTemplate();
+            mergedDoc.pageSettings.size = template.size;
             mergedDoc.pages.add().graphics.drawPdfTemplate(
-              doc.pages[i].createTemplate(),
+              template,
               const Offset(0, 0),
             );
           }
@@ -230,25 +234,28 @@ class _MainDashboardState extends State<MainDashboard> {
 
       // Crear estructura OpenXML Docx pura
       final archive = Archive();
-      archive.addFile(ArchiveFile('[Content_Types].xml', 450, '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      final contentTypesBytes = utf8.encode('''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-</Types>'''.codeUnits));
+</Types>''');
+      archive.addFile(ArchiveFile('[Content_Types].xml', contentTypesBytes.length, contentTypesBytes));
 
-      archive.addFile(ArchiveFile('_rels/.rels', 280, '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      final relsBytes = utf8.encode('''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-</Relationships>'''.codeUnits));
+</Relationships>''');
+      archive.addFile(ArchiveFile('_rels/.rels', relsBytes.length, relsBytes));
 
       final lines = text.split('\n');
       final paragraphs = lines.map((l) => '<w:p><w:r><w:t>${SecurityXml.escape(l)}</w:t></w:r></w:p>').join();
 
-      archive.addFile(ArchiveFile('word/document.xml', paragraphs.length + 300, '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      final docXmlBytes = utf8.encode('''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body>$paragraphs</w:body>
-</w:document>'''.codeUnits));
+</w:document>''');
+      archive.addFile(ArchiveFile('word/document.xml', docXmlBytes.length, docXmlBytes));
 
       final zipData = ZipEncoder().encode(archive);
       if (zipData != null) {
@@ -289,7 +296,7 @@ class _MainDashboardState extends State<MainDashboard> {
 
       String textContent = '';
       if (docFile != null) {
-        final xmlStr = String.fromCharCodes(docFile.content as List<int>);
+        final xmlStr = utf8.decode(docFile.content as List<int>, allowMalformed: true);
         final parsed = XmlDocument.parse(xmlStr);
         final texts = parsed.findAllElements('w:t').map((e) => e.innerText).toList();
         textContent = texts.join(' ');
