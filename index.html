@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mi Suite Móvil</title>
+  
+  <!-- PWA Meta Tags -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0a0b10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mi Suite">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+
+  <!-- Core Libraries via Fast CDNs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #090a0f;
+      --card-bg: #12141c;
+      --card-border: rgba(0, 255, 102, 0.15);
+      --card-hover: rgba(0, 255, 102, 0.25);
+      --accent: #00FF66;
+      --accent-glow: rgba(0, 255, 102, 0.35);
+      --cyan: #00E5FF;
+      --cyan-glow: rgba(0, 229, 255, 0.35);
+      --danger: #FF3366;
+      --text: #F0F4F8;
+      --text-muted: #8E9BAE;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      padding-bottom: 80px;
+    }
+
+    /* Top App Bar */
+    header {
+      background: rgba(18, 20, 28, 0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--card-border);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    .brand-text span {
+      color: var(--accent);
+    }
+
+    .install-pill {
+      display: none;
+      background: rgba(0, 255, 102, 0.12);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Container */
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 18px;
+      width: 100%;
+    }
+
+    /* Bottom Navigation Bar */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 68px;
+      background: rgba(14, 16, 23, 0.95);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid var(--card-border);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 100;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      flex: 1;
+      padding: 8px 0;
+    }
+
+    .nav-btn svg {
+      width: 22px;
+      height: 22px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      transition: all 0.2s;
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+    }
+
+    .nav-btn.active svg {
+      filter: drop-shadow(0 0 6px var(--accent-glow));
+      stroke: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    /* Views */
+    .view {
+      display: none;
+      animation: fadeIn 0.25s ease-out;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title svg {
+      stroke: var(--accent);
+      width: 20px;
+      height: 20px;
+    }
+
+    .card-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #000;
+      box-shadow: 0 0 15px var(--accent-glow);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+      background: #00cc52;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .btn-cyan {
+      background: var(--cyan);
+      color: #000;
+      box-shadow: 0 0 15px var(--cyan-glow);
+    }
+
+    .btn-danger {
+      background: rgba(255, 51, 102, 0.12);
+      border: 1px solid var(--danger);
+      color: var(--danger);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .btn-row .btn {
+      flex: 1;
+    }
+
+    /* Thumbnail Grids */
+    .thumb-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .thumb-item {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      aspect-ratio: 1;
+      border: 1px solid var(--card-border);
+      background: #000;
+    }
+
+    .thumb-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .thumb-del {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: rgba(255, 0, 60, 0.85);
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .thumb-num {
+      position: absolute;
+      bottom: 4px;
+      left: 4px;
+      background: rgba(0, 0, 0, 0.7);
+      color: var(--accent);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    /* PDF list items */
+    .list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+
+    .list-item-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 220px;
+    }
+
+    .list-item-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Option inputs */
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .form-select, .form-input, .form-textarea {
+      width: 100%;
+      background: #0b0d14;
+      border: 1px solid var(--card-border);
+      color: #fff;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .form-textarea {
+      min-height: 120px;
+      resize: vertical;
+      font-family: inherit;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: #181b26;
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 25px;
+      box-shadow: 0 4px 20px rgba(0, 255, 102, 0.3);
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s;
+      z-index: 200;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Voice waves pulse animation */
+    .mic-pulse {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: rgba(0, 255, 102, 0.15);
+      border: 2px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 20px auto;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .mic-pulse.recording {
+      animation: pulse 1.4s infinite;
+      border-color: var(--danger);
+      background: rgba(255, 51, 102, 0.2);
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0.6); }
+      70% { box-shadow: 0 0 0 20px rgba(255, 51, 102, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <img src="icon-192.png" alt="Logo" class="brand-icon">
+      <div class="brand-text">MI <span>SUITE</span></div>
+    </div>
+    <button id="btnInstall" class="install-pill">📲 Instalar App</button>
+  </header>
+
+  <!-- Notification Toast -->
+  <div id="toast">Operación exitosa</div>
+
+  <div class="container">
+
+    <!-- ==================== VISTA 1: ESCÁNER ==================== -->
+    <div id="viewScanner" class="view active">
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          Escáner de Documentos
+        </div>
+        <div class="card-desc">Toma fotos con la cámara o selecciona de tu galería para convertirlas en un documento limpio y nítido.</div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="document.getElementById('inputCamera').click()">
+            📷 Cámara
+          </button>
+          <button class="btn btn-secondary" onclick="document.getElementById('inputScanGallery').click()">
+            📁 Galería
+          </button>
+        </div>
+        <input type="file" id="inputCamera" accept="image/*" capture="environment" style="display:none" onchange="handleScanInput(this.files)">
+        <input type="file" id="inputScanGallery" accept="image/*" multiple style="display:none" onchange="handleScanInput(this.files)">
+      </div>
+
+      <!-- Preview de la página actual / edición -->
+      <div id="scannerControls" class="card" style="display:none">
+        <div class="card-title">Ajuste de Imagen</div>
+        <div class="form-group">
+          <label class="form-label">Filtro de Documento:</label>
+          <select id="scanFilter" class="form-select" onchange="applyScanFilter()">
+            <option value="bw">Blanco y Negro (Documento Limpio)</option>
+            <option value="grayscale">Escala de Grises</option>
+            <option value="contrast">Alto Contraste</option>
+            <option value="original">Color Original</option>
+          </select>
+        </div>
+        <div style="text-align: center; margin: 12px 0;">
+          <canvas id="scanCanvas" style="max-width: 100%; border-radius: 8px; border: 1px solid var(--card-border); max-height: 350px;"></canvas>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-secondary" onclick="rotateScanImage()">↻ Rotar 90°</button>
+          <button class="btn btn-cyan" onclick="addScannedPage()">✔ Agregar Página</button>
+        </div>
+      </div>
+
+      <!-- Páginas listas para el PDF -->
+      <div id="scannedPagesCard" class="card" style="display:none">
+        <div class="card-title">Páginas Escaneadas (<span id="scanCount">0</span>)</div>
+        <div id="scanThumbGrid" class="thumb-grid"></div>
+        <button class="btn btn-primary" onclick="generateScannedPDF()">📄 Descargar PDF Escaneado</button>
+      </div>
+    </div>
+
+    <!-- ==================== VISTA 2: FOTOS A PDF ==================== -->
+    <div id="viewPhotos" class="view">
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          Fotos a PDF (Masivo)
+        </div>
+        <div class="card-desc">Convierte una o decenas de fotos de tu galería en un solo documento PDF sin límites de cantidad ni tamaño.</div>
+
+        <button class="btn btn-primary" onclick="document.getElementById('inputMultiPhotos').click()">
+          🖼️ Seleccionar Fotos de la Galería
+        </button>
+        <input type="file" id="inputMultiPhotos" accept="image/*" multiple style="display:none" onchange="handleMultiPhotos(this.files)">
+      </div>
+
+      <div id="photosOptionsCard" class="card" style="display:none">
+        <div class="card-title">Ajustes del PDF</div>
+        <div class="form-group">
+          <label class="form-label">Orientación:</label>
+          <select id="photoOrientation" class="form-select">
+            <option value="auto">Automática (Según cada foto)</option>
+            <option value="portrait">Vertical (A4)</option>
+            <option value="landscape">Horizontal (A4)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Calidad de imagen:</label>
+          <select id="photoQuality" class="form-select">
+            <option value="0.92">Alta Calidad (Original)</option>
+            <option value="0.75">Equilibrada (Recomendada)</option>
+            <option value="0.5">Comprimida (Ligera para WhatsApp)</option>
+          </select>
+        </div>
+
+        <div class="card-title" style="margin-top:14px">Fotos Seleccionadas (<span id="photosCount">0</span>)</div>
+        <div id="photosThumbGrid" class="thumb-grid"></div>
+
+        <button class="btn btn-primary" onclick="generatePhotosPDF()">📄 Crear y Descargar PDF</button>
+      </div>
+    </div>
+
+    <!-- ==================== VISTA 3: UNIR PDFS ==================== -->
+    <div id="viewMerge" class="view">
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          Unir Varios PDFs
+        </div>
+        <div class="card-desc">Fusiona 2 o más archivos PDF en un único documento de forma instantánea y 100% privada en tu celular.</div>
+
+        <button class="btn btn-primary" onclick="document.getElementById('inputMergePDFs').click()">
+          📑 Seleccionar Archivos PDF
+        </button>
+        <input type="file" id="inputMergePDFs" accept="application/pdf" multiple style="display:none" onchange="handleMergePDFs(this.files)">
+      </div>
+
+      <div id="mergeListCard" class="card" style="display:none">
+        <div class="card-title">Archivos a Fusionar (<span id="mergeCount">0</span>)</div>
+        <div id="mergeFileList"></div>
+
+        <div class="form-group" style="margin-top:14px">
+          <label class="form-label">Nombre del nuevo PDF:</label>
+          <input type="text" id="mergeOutputName" class="form-input" value="PDF_Unificado">
+        </div>
+
+        <button class="btn btn-primary" onclick="executeMergePDFs()">⚡ Unir y Descargar PDF</button>
+      </div>
+    </div>
+
+    <!-- ==================== VISTA 4: WORD A PDF ==================== -->
+    <div id="viewWord" class="view">
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          Word (.docx) y Texto a PDF
+        </div>
+        <div class="card-desc">Convierte archivos Word (.docx) o escribe/pega cualquier texto para generar un PDF listo para imprimir.</div>
+
+        <button class="btn btn-secondary" onclick="document.getElementById('inputDocx').click()">
+          📂 Cargar archivo Word (.docx)
+        </button>
+        <input type="file" id="inputDocx" accept=".docx" style="display:none" onchange="handleDocx(this.files[0])">
+      </div>
+
+      <div class="card">
+        <div class="card-title">Editor de Texto</div>
+        <div class="form-group">
+          <label class="form-label">Título del Documento:</label>
+          <input type="text" id="docTitle" class="form-input" placeholder="Ej: Reporte de Trabajo">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Contenido:</label>
+          <textarea id="docContent" class="form-textarea" placeholder="Escribe o pega el texto aquí..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="generateTextPDF()">📄 Generar Documento PDF</button>
+      </div>
+    </div>
+
+    <!-- ==================== VISTA 5: TRANSCRIPTOR DE VOZ ==================== -->
+    <div id="viewVoice" class="view">
+      <div class="card" style="text-align: center;">
+        <div class="card-title" style="justify-content: center;">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          Transcriptor de Voz a Texto
+        </div>
+        <div class="card-desc">Dicta en tiempo real con el micrófono de tu celular. Genera marcas de tiempo automáticas segundo a segundo.</div>
+
+        <div id="micButton" class="mic-pulse" onclick="toggleVoiceRecording()">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="23"/>
+            <line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+        </div>
+        <div id="voiceStatus" style="font-size: 0.85rem; color: var(--accent); font-weight: 600;">Toca el micrófono para comenzar</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Transcripción en Vivo</div>
+        <div class="form-group">
+          <textarea id="voiceTranscriptArea" class="form-textarea" style="min-height: 180px;" placeholder="El texto dictado aparecerá aquí con sus marcas de tiempo..."></textarea>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-secondary" onclick="copyVoiceText()">📋 Copiar</button>
+          <button class="btn btn-cyan" onclick="downloadVoiceTxt()">💾 Guardar .TXT</button>
+          <button class="btn btn-primary" onclick="downloadVoicePdf()">📄 Guardar PDF</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('viewScanner', this)">
+      <svg viewBox="0 0 24 24"><path d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+      Escáner
+    </button>
+    <button class="nav-btn" onclick="switchTab('viewPhotos', this)">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+      Fotos PDF
+    </button>
+    <button class="nav-btn" onclick="switchTab('viewMerge', this)">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+      Unir PDFs
+    </button>
+    <button class="nav-btn" onclick="switchTab('viewWord', this)">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      Word a PDF
+    </button>
+    <button class="nav-btn" onclick="switchTab('viewVoice', this)">
+      <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+      Voz a Texto
+    </button>
+  </nav>
+
+  <script>
+    // ================= UTILITIES & TABS =================
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.innerText = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    function switchTab(viewId, btn) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(viewId).classList.add('active');
+      btn.classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // PWA Install Prompt Support
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const btn = document.getElementById('btnInstall');
+      btn.style.display = 'block';
+      btn.onclick = () => {
+        btn.style.display = 'none';
+        deferredPrompt.prompt();
+      };
+    });
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(err => console.log('SW registration error:', err));
+    }
+
+    // ================= MÓDULO 1: ESCÁNER =================
+    let currentScanImg = null;
+    let scanRotation = 0;
+    const scannedPages = [];
+
+    function handleScanInput(files) {
+      if (!files || !files.length) return;
+      const file = files[0];
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        currentScanImg = new Image();
+        currentScanImg.onload = () => {
+          scanRotation = 0;
+          document.getElementById('scannerControls').style.display = 'block';
+          applyScanFilter();
+          document.getElementById('scannerControls').scrollIntoView({ behavior: 'smooth' });
+        };
+        currentScanImg.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function rotateScanImage() {
+      scanRotation = (scanRotation + 90) % 360;
+      applyScanFilter();
+    }
+
+    function applyScanFilter() {
+      if (!currentScanImg) return;
+      const canvas = document.getElementById('scanCanvas');
+      const ctx = canvas.getContext('2d');
+      const filter = document.getElementById('scanFilter').value;
+
+      const isRotated = scanRotation === 90 || scanRotation === 270;
+      canvas.width = isRotated ? currentScanImg.height : currentScanImg.width;
+      canvas.height = isRotated ? currentScanImg.width : currentScanImg.height;
+
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate((scanRotation * Math.PI) / 180);
+      ctx.drawImage(currentScanImg, -currentScanImg.width / 2, -currentScanImg.height / 2);
+      ctx.restore();
+
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imgData.data;
+
+      if (filter === 'grayscale' || filter === 'bw' || filter === 'contrast') {
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          let gray = 0.299 * r + 0.587 * g + 0.114 * b;
+
+          if (filter === 'bw') {
+            // Adaptive clean photocopy threshold
+            gray = gray > 138 ? 255 : 0;
+          } else if (filter === 'contrast') {
+            gray = gray > 128 ? Math.min(255, gray * 1.25) : Math.max(0, gray * 0.75);
+          }
+          data[i] = gray;
+          data[i + 1] = gray;
+          data[i + 2] = gray;
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+    }
+
+    function addScannedPage() {
+      const canvas = document.getElementById('scanCanvas');
+      const pageDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      scannedPages.push(pageDataUrl);
+
+      document.getElementById('scannerControls').style.display = 'none';
+      document.getElementById('scannedPagesCard').style.display = 'block';
+      renderScannedThumbs();
+      showToast('Página añadida con éxito');
+    }
+
+    function renderScannedThumbs() {
+      const grid = document.getElementById('scanThumbGrid');
+      grid.innerHTML = '';
+      document.getElementById('scanCount').innerText = scannedPages.length;
+
+      scannedPages.forEach((data, idx) => {
+        const item = document.createElement('div');
+        item.className = 'thumb-item';
+        item.innerHTML = `
+          <img src="${data}">
+          <div class="thumb-num">Pág ${idx + 1}</div>
+          <button class="thumb-del" onclick="deleteScannedPage(${idx})">×</button>
+        `;
+        grid.appendChild(item);
+      });
+    }
+
+    function deleteScannedPage(idx) {
+      scannedPages.splice(idx, 1);
+      renderScannedThumbs();
+      if (scannedPages.length === 0) {
+        document.getElementById('scannedPagesCard').style.display = 'none';
+      }
+    }
+
+    async function generateScannedPDF() {
+      if (!scannedPages.length) return;
+      showToast('Generando PDF...');
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+      for (let i = 0; i < scannedPages.length; i++) {
+        if (i > 0) pdf.addPage();
+        const img = scannedPages[i];
+        pdf.addImage(img, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+      }
+      pdf.save('Escaneo_Documentos.pdf');
+      showToast('¡PDF Escaneado descargado!');
+    }
+
+    // ================= MÓDULO 2: FOTOS A PDF =================
+    const selectedPhotos = [];
+
+    function handleMultiPhotos(files) {
+      if (!files || !files.length) return;
+      Array.from(files).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          selectedPhotos.push({
+            name: file.name,
+            src: e.target.result
+          });
+          document.getElementById('photosOptionsCard').style.display = 'block';
+          renderPhotosThumbs();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderPhotosThumbs() {
+      const grid = document.getElementById('photosThumbGrid');
+      grid.innerHTML = '';
+      document.getElementById('photosCount').innerText = selectedPhotos.length;
+
+      selectedPhotos.forEach((photo, idx) => {
+        const item = document.createElement('div');
+        item.className = 'thumb-item';
+        item.innerHTML = `
+          <img src="${photo.src}">
+          <div class="thumb-num">${idx + 1}</div>
+          <button class="thumb-del" onclick="deletePhoto(${idx})">×</button>
+        `;
+        grid.appendChild(item);
+      });
+    }
+
+    function deletePhoto(idx) {
+      selectedPhotos.splice(idx, 1);
+      renderPhotosThumbs();
+      if (selectedPhotos.length === 0) {
+        document.getElementById('photosOptionsCard').style.display = 'none';
+      }
+    }
+
+    async function generatePhotosPDF() {
+      if (!selectedPhotos.length) return;
+      showToast('Compilando fotos en PDF...');
+      const { jsPDF } = window.jspdf;
+      const orientSetting = document.getElementById('photoOrientation').value;
+
+      const pdf = new jsPDF({
+        orientation: orientSetting === 'landscape' ? 'landscape' : 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      for (let i = 0; i < selectedPhotos.length; i++) {
+        if (i > 0) pdf.addPage();
+        const photo = selectedPhotos[i];
+        pdf.addImage(photo.src, 'JPEG', 10, 10, 190, 277, undefined, 'FAST');
+      }
+      pdf.save('Fotos_A_PDF.pdf');
+      showToast('¡PDF de Fotos listo!');
+    }
+
+    // ================= MÓDULO 3: UNIR PDFS =================
+    const mergeFiles = [];
+
+    function handleMergePDFs(files) {
+      if (!files || !files.length) return;
+      Array.from(files).forEach(f => {
+        mergeFiles.push(f);
+      });
+      document.getElementById('mergeListCard').style.display = 'block';
+      renderMergeList();
+    }
+
+    function renderMergeList() {
+      const list = document.getElementById('mergeFileList');
+      list.innerHTML = '';
+      document.getElementById('mergeCount').innerText = mergeFiles.length;
+
+      mergeFiles.forEach((file, idx) => {
+        const item = document.createElement('div');
+        item.className = 'list-item';
+        item.innerHTML = `
+          <div>
+            <div class="list-item-title">${idx + 1}. ${file.name}</div>
+            <div class="list-item-sub">${(file.size / 1024).toFixed(1)} KB</div>
+          </div>
+          <button class="thumb-del" style="position:static" onclick="deleteMergeFile(${idx})">×</button>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function deleteMergeFile(idx) {
+      mergeFiles.splice(idx, 1);
+      renderMergeList();
+      if (mergeFiles.length === 0) {
+        document.getElementById('mergeListCard').style.display = 'none';
+      }
+    }
+
+    async function executeMergePDFs() {
+      if (mergeFiles.length < 2) {
+        showToast('Selecciona al menos 2 PDFs');
+        return;
+      }
+      showToast('Fusionando PDFs...');
+      try {
+        const mergedPdf = await PDFLib.PDFDocument.create();
+
+        for (const file of mergeFiles) {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await PDFLib.PDFDocument.load(arrayBuffer);
+          const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+          copiedPages.forEach((page) => mergedPdf.addPage(page));
+        }
+
+        const mergedPdfBytes = await mergedPdf.save();
+        const blob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const outName = document.getElementById('mergeOutputName').value.trim() || 'PDF_Unificado';
+        a.download = `${outName}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('¡PDFs unidos con éxito!');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al fusionar PDFs');
+      }
+    }
+
+    // ================= MÓDULO 4: WORD Y TEXTO A PDF =================
+    async function handleDocx(file) {
+      if (!file) return;
+      showToast('Leyendo archivo Word...');
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+        document.getElementById('docTitle').value = file.name.replace(/\.[^/.]+$/, "");
+        document.getElementById('docContent').value = result.value;
+        showToast('Word cargado al editor');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al leer el archivo Word');
+      }
+    }
+
+    function generateTextPDF() {
+      const title = document.getElementById('docTitle').value.trim() || 'Documento';
+      const text = document.getElementById('docContent').value.trim();
+      if (!text) {
+        showToast('Escribe o carga texto primero');
+        return;
+      }
+
+      showToast('Creando PDF...');
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+
+      // Title
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.text(title, 20, 22);
+
+      // Line separator
+      doc.setDrawColor(0, 255, 102);
+      doc.setLineWidth(0.6);
+      doc.line(20, 26, 190, 26);
+
+      // Content
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      const splitLines = doc.splitTextToSize(text, 170);
+
+      let cursorY = 34;
+      for (let i = 0; i < splitLines.length; i++) {
+        if (cursorY > 280) {
+          doc.addPage();
+          cursorY = 20;
+        }
+        doc.text(splitLines[i], 20, cursorY);
+        cursorY += 6.5;
+      }
+
+      doc.save(`${title}.pdf`);
+      showToast('¡PDF generado con éxito!');
+    }
+
+    // ================= MÓDULO 5: TRANSCRIPCIÓN DE VOZ =================
+    let recognition = null;
+    let isRecording = false;
+    let recordStartTime = 0;
+
+    function initSpeech() {
+      const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Speech) {
+        showToast('Reconocimiento no soportado en este navegador');
+        return null;
+      }
+      const rec = new Speech();
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.lang = 'es-419';
+
+      rec.onresult = (event) => {
+        const area = document.getElementById('voiceTranscriptArea');
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            const text = event.results[i][0].transcript.trim();
+            const elapsed = Math.floor((Date.now() - recordStartTime) / 1000);
+            const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+            const s = String(elapsed % 60).padStart(2, '0');
+            const timestamp = `[00:${m}:${s}]`;
+            area.value += `${timestamp} ${text}\n`;
+            area.scrollTop = area.scrollHeight;
+          }
+        }
+      };
+
+      rec.onerror = (e) => {
+        console.warn('Speech error', e);
+        if (e.error !== 'no-speech') {
+          showToast('Micrófono: ' + e.error);
+        }
+      };
+
+      rec.onend = () => {
+        if (isRecording) {
+          try { rec.start(); } catch (err) {}
+        }
+      };
+
+      return rec;
+    }
+
+    function toggleVoiceRecording() {
+      if (!recognition) recognition = initSpeech();
+      if (!recognition) return;
+
+      const micBtn = document.getElementById('micButton');
+      const status = document.getElementById('voiceStatus');
+
+      if (!isRecording) {
+        isRecording = true;
+        recordStartTime = Date.now();
+        micBtn.classList.add('recording');
+        status.innerText = 'Escuchando... Habla cerca del teléfono';
+        status.style.color = '#FF3366';
+        try { recognition.start(); } catch (err) {}
+        showToast('Grabando voz...');
+      } else {
+        isRecording = false;
+        micBtn.classList.remove('recording');
+        status.innerText = 'Grabación pausada. Toca para continuar';
+        status.style.color = '#00FF66';
+        try { recognition.stop(); } catch (err) {}
+        showToast('Pausado');
+      }
+    }
+
+    function copyVoiceText() {
+      const text = document.getElementById('voiceTranscriptArea').value;
+      if (!text) return showToast('No hay texto para copiar');
+      navigator.clipboard.writeText(text);
+      showToast('Copiado al portapapeles');
+    }
+
+    function downloadVoiceTxt() {
+      const text = document.getElementById('voiceTranscriptArea').value;
+      if (!text) return showToast('No hay texto para guardar');
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Transcripcion_${Date.now()}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('¡Archivo .TXT descargado!');
+    }
+
+    function downloadVoicePdf() {
+      const text = document.getElementById('voiceTranscriptArea').value;
+      if (!text) return showToast('No hay texto para exportar');
+      document.getElementById('docTitle').value = 'Transcripción de Audio';
+      document.getElementById('docContent').value = text;
+      generateTextPDF();
+    }
+  </script>
+</body>
+</html>
