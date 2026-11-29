@@ -155,44 +155,43 @@ class _MainDashboardState extends State<MainDashboard> {
   // 3. UNIR MULTIPLES ARCHIVOS PDF EN ORDEN
   Future<void> _mergePdfs() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final files = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf'],
-        allowMultiple: true,
       );
 
-      if (result == null || result.files.length < 2) {
-        _showSnack('Debe seleccionar al menos 2 PDFs para unirlos', isError: true);
+      if (files.length < 2) {
+        if (files.isNotEmpty) {
+          _showSnack('Debe seleccionar al menos 2 PDFs para unirlos', isError: true);
+        }
         return;
       }
 
       setState(() {
         _isProcessing = true;
-        _statusMessage = 'Fusionando ${result.files.length} documentos PDF...';
+        _statusMessage = 'Fusionando ${files.length} documentos PDF...';
       });
 
       final sf.PdfDocument mergedDoc = sf.PdfDocument();
       mergedDoc.pageSettings.margins.all = 0;
 
-      for (var f in result.files) {
-        if (f.path != null) {
-          final bytes = await File(f.path!).readAsBytes();
-          final sf.PdfDocument doc = sf.PdfDocument(inputBytes: bytes);
-          for (int i = 0; i < doc.pages.count; i++) {
-            final template = doc.pages[i].createTemplate();
-            mergedDoc.pageSettings.size = template.size;
-            mergedDoc.pages.add().graphics.drawPdfTemplate(
-              template,
-              const Offset(0, 0),
-            );
-          }
-          doc.dispose();
+      for (final f in files) {
+        final bytes = await f.readAsBytes();
+        final sf.PdfDocument doc = sf.PdfDocument(inputBytes: bytes);
+        for (int i = 0; i < doc.pages.count; i++) {
+          final template = doc.pages[i].createTemplate();
+          mergedDoc.pageSettings.size = template.size;
+          mergedDoc.pages.add().graphics.drawPdfTemplate(
+            template,
+            const Offset(0, 0),
+          );
         }
+        doc.dispose();
       }
 
       final dir = await getApplicationDocumentsDirectory();
       final outputFile = File('${dir.path}/PDF_Fusionado_${DateTime.now().millisecondsSinceEpoch}.pdf');
-      await outputFile.writeAsBytes(mergedDoc.saveSync());
+      await outputFile.writeAsBytes(await mergedDoc.save());
       mergedDoc.dispose();
 
       setState(() {
@@ -211,26 +210,27 @@ class _MainDashboardState extends State<MainDashboard> {
   // 4. PDF A WORD (.DOCX)
   Future<void> _pdfToDocx() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final picked = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ['pdf'],
       );
 
-      if (result == null || result.files.single.path == null) return;
+      if (picked == null) return;
 
       setState(() {
         _isProcessing = true;
         _statusMessage = 'Extrayendo texto del PDF y creando Word (.docx)...';
       });
 
-      final pdfBytes = await File(result.files.single.path!).readAsBytes();
+      final pdfBytes = await picked.readAsBytes();
       final sf.PdfDocument doc = sf.PdfDocument(inputBytes: pdfBytes);
       final textExtractor = sf.PdfTextExtractor(doc);
       String text = textExtractor.extractText();
       doc.dispose();
 
       final dir = await getApplicationDocumentsDirectory();
-      final docxFile = File('${dir.path}/${result.files.single.name.replaceAll('.pdf', '')}_editable.docx');
+      final baseName = picked.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
+      final docxFile = File('${dir.path}/${baseName}_editable.docx');
 
       // Crear estructura OpenXML Docx pura
       final archive = Archive();
@@ -258,9 +258,7 @@ class _MainDashboardState extends State<MainDashboard> {
       archive.addFile(ArchiveFile('word/document.xml', docXmlBytes.length, docXmlBytes));
 
       final zipData = ZipEncoder().encode(archive);
-      if (zipData != null) {
-        await docxFile.writeAsBytes(zipData);
-      }
+      await docxFile.writeAsBytes(zipData);
 
       setState(() {
         _isProcessing = false;
@@ -278,25 +276,25 @@ class _MainDashboardState extends State<MainDashboard> {
   // 5. WORD (.DOCX) A PDF
   Future<void> _docxToPdf() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final picked = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ['docx'],
       );
 
-      if (result == null || result.files.single.path == null) return;
+      if (picked == null) return;
 
       setState(() {
         _isProcessing = true;
         _statusMessage = 'Extrayendo contenido de Word y armando PDF...';
       });
 
-      final bytes = await File(result.files.single.path!).readAsBytes();
+      final bytes = await picked.readAsBytes();
       final archive = ZipDecoder().decodeBytes(bytes);
       final docFile = archive.findFile('word/document.xml');
 
       String textContent = '';
       if (docFile != null) {
-        final xmlStr = utf8.decode(docFile.content as List<int>, allowMalformed: true);
+        final xmlStr = utf8.decode(docFile.content, allowMalformed: true);
         final parsed = XmlDocument.parse(xmlStr);
         final texts = parsed.findAllElements('w:t').map((e) => e.innerText).toList();
         textContent = texts.join(' ');
@@ -316,7 +314,8 @@ class _MainDashboardState extends State<MainDashboard> {
       );
 
       final dir = await getApplicationDocumentsDirectory();
-      final outputFile = File('${dir.path}/${result.files.single.name.replaceAll('.docx', '')}.pdf');
+      final baseName = picked.name.replaceAll(RegExp(r'\.docx$', caseSensitive: false), '');
+      final outputFile = File('${dir.path}/$baseName.pdf');
       await outputFile.writeAsBytes(await pdf.save());
 
       setState(() {
@@ -335,11 +334,11 @@ class _MainDashboardState extends State<MainDashboard> {
   // 6. TRANSCRIPTOR DE VIDEO / AUDIO CON MARCAS DE TIEMPO
   Future<void> _transcribeVideo() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final picked = await FilePicker.pickFile(
         type: FileType.video,
       );
 
-      if (result == null || result.files.single.path == null) return;
+      if (picked == null) return;
 
       setState(() {
         _isProcessing = true;
@@ -347,7 +346,7 @@ class _MainDashboardState extends State<MainDashboard> {
       });
 
       final dir = await getApplicationDocumentsDirectory();
-      final txtFile = File('${dir.path}/${result.files.single.name}_transcripcion.txt');
+      final txtFile = File('${dir.path}/${picked.name}_transcripcion.txt');
 
       // Plantilla estructurada con marcas de tiempo cronológicas
       final content = StringBuffer();

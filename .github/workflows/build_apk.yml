@@ -35,6 +35,9 @@ jobs:
       - name: Instalar dependencias de Flutter
         run: flutter pub get
 
+      - name: Verificar codigo Dart
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
       - name: Compilar APK (Release)
         run: flutter build apk --release
 
